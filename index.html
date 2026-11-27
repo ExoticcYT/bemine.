@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dedeepya, Will You Go Out With Me?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shrikhand&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+/* Layout: one centered question on a bubblegum field; the No button breaks loose and roams the viewport; Yes hands off to a full-screen terminal. Single committed look. */
+*, *::before, *::after { box-sizing: border-box; }
+:root {
+  --field: #ffd9e4;
+  --field-dot: #ffc4d5;
+  --ink: #3d0c1c;
+  --cherry: #d7263d;
+  --cherry-deep: #a3142a;
+  --paper: #fff6f8;
+  --term-bg: #0a110c;
+  --term-fg: #86ffa3;
+  --term-dim: #4c9a61;
+  --term-pink: #ff8fb1;
+  --term-warn: #ffd166;
+  --display: "Shrikhand", "Cooper Black", Georgia, serif;
+  --body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+html, body { height: 100%; margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background-color: var(--field);
+  background-image: radial-gradient(var(--field-dot) 2px, transparent 2.5px);
+  background-size: 28px 28px;
+  color: var(--ink);
+  font-family: var(--body);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.stage {
+  display: flex; flex-direction: column; align-items: center; gap: 1.25rem;
+  text-align: center; max-width: 34rem;
+}
+.eyebrow {
+  margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--cherry-deep);
+}
+h1 {
+  margin: 0; font-family: var(--display); font-weight: 400;
+  font-size: clamp(2.4rem, 9vw, 4.4rem); line-height: 1.02;
+  text-wrap: balance; color: var(--cherry);
+  text-shadow: 3px 3px 0 var(--paper), 6px 6px 0 var(--field-dot);
+}
+.buttons {
+  display: flex; gap: 1rem; align-items: center; justify-content: center;
+  min-height: 7rem; margin-top: 0.5rem;
+}
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+#yes, #no {
+  border: 3px solid var(--ink); border-radius: 999px;
+  padding: 0.7rem 1.9rem; font-size: 1.15rem; font-weight: 700;
+  box-shadow: 4px 4px 0 var(--ink);
+  transition: transform 0.25s cubic-bezier(.3,1.6,.5,1), left 0.28s ease, top 0.28s ease, box-shadow 0.15s;
+  white-space: nowrap; touch-action: manipulation;
+}
+#yes { background: var(--cherry); color: var(--paper); }
+#yes:hover { box-shadow: 6px 6px 0 var(--ink); }
+#no { background: var(--paper); color: var(--ink); }
+#no.loose { position: fixed; z-index: 5; margin: 0; }
+.note {
+  margin: 0; max-width: 26rem; font-size: 0.9rem; line-height: 1.5;
+  color: var(--ink); opacity: 0.75;
+}
+.stage.leaving { animation: pop 0.45s ease forwards; }
+@keyframes pop { 40% { transform: scale(1.06); } 100% { transform: scale(0.6); opacity: 0; } }
+
+/* Terminal */
+.term {
+  position: fixed; inset: 0; z-index: 20;
+  background: var(--term-bg); color: var(--term-fg);
+  font-family: var(--mono); font-size: clamp(0.78rem, 2.6vw, 0.95rem); line-height: 1.6;
+  display: flex; flex-direction: column;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: boot 0.35s ease;
+}
+@keyframes boot { from { opacity: 0; transform: scaleY(0.02); } to { opacity: 1; transform: none; } }
+.term::after { /* scanlines */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0 2px, rgba(0,0,0,0.18) 2px 3px);
+}
+.term-bar {
+  display: flex; align-items: center; gap: 0.45rem;
+  padding: 0.6rem max(16px, env(safe-area-inset-right, 0px)) 0.6rem max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid #1d2b21; color: var(--term-dim); font-size: 0.8rem;
+}
+.dot { width: 11px; height: 11px; border-radius: 50%; background: #2a3a2e; }
+.dot:nth-child(1) { background: #ff5f57; } .dot:nth-child(2) { background: #febc2e; } .dot:nth-child(3) { background: #28c840; }
+.term-title { margin-left: 0.6rem; }
+.term-out {
+  flex: 1; overflow-y: auto; min-width: 0;
+  padding: 1rem max(16px, env(safe-area-inset-right, 0px)) 2rem max(16px, env(safe-area-inset-left, 0px));
+  text-shadow: 0 0 6px rgba(134,255,163,0.35);
+}
+.line { white-space: pre-wrap; word-break: break-word; min-height: 1.6em; }
+.cmd::before { content: "$ "; color: var(--term-pink); }
+.dim { color: var(--term-dim); }
+.pink { color: var(--term-pink); }
+.warn { color: var(--term-warn); }
+.big {
+  font-weight: 700; font-size: clamp(1.4rem, 6vw, 2.4rem); line-height: 1.25;
+  color: var(--term-pink); text-shadow: 0 0 14px rgba(255,143,177,0.6); margin-block: 0.6rem;
+}
+.cursor { display: inline-block; width: 0.6em; height: 1.1em; vertical-align: text-bottom; background: var(--term-fg); animation: blink 1s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.choices { display: flex; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
+.choices button {
+  font-family: var(--mono); font-size: 1rem; background: transparent; color: var(--term-fg);
+  border: 1px solid var(--term-fg); padding: 0.4rem 1.2rem; border-radius: 2px;
+}
+.choices button:hover, .choices button:focus-visible { background: var(--term-fg); color: var(--term-bg); outline: none; }
+.nope { margin-top: 0.5rem; }
+.shake { animation: shake 0.35s ease; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+#confetti { position: fixed; inset: 0; z-index: 30; pointer-events: none; width: 100%; height: 100%; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+</style>
+</head>
+<body>
+
+<main class="stage" id="stage">
+  <p class="eyebrow">a very important question for <span id="name">Dedeepya</span></p>
+  <h1>Will you go out with me?</h1>
+  <div class="buttons" id="buttons">
+    <button id="yes" type="button">Yes</button>
+    <button id="no" type="button">No</button>
+  </div>
+  <p class="note" id="note" hidden>ok, real talk: if it's actually a no, just tell me. no hard feelings, promise 🙂</p>
+</main>
+
+<section class="term" id="term" hidden aria-live="polite">
+  <div class="term-bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="term-title">ask_out.sh — 80×24</span></div>
+  <div class="term-out" id="out"></div>
+</section>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+/* ===== Customize these ===== */
+const CONFIG = {
+  name: "Dedeepya",                           // her name
+  plan: "movie + food, Thursday Dec 3",        // what the date is
+  from: "Anish"                               // your name
+};
+/* =========================== */
+
+const hashName = decodeURIComponent(location.hash.slice(1)).replace(/-/g, " ").trim();
+const NAME = CONFIG.name || hashName || "you";
+document.getElementById("name").textContent = NAME;
+
+const yes = document.getElementById("yes");
+const no = document.getElementById("no");
+const note = document.getElementById("note");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- The runaway No button ---------- */
+const noTexts = ["No", "Are you sure?", "Really sure?", "Think again", "Last chance", "Pls 🥺", "You're breaking my heart", "Ok now you're just playing", "Can't catch me", "Nope"];
+let tries = 0, lastDodge = 0, px = -999, py = -999;
+
+addEventListener("pointermove", e => { px = e.clientX; py = e.clientY; });
+
+function overlaps(x, y, w, h) {
+  const r = yes.getBoundingClientRect();
+  const m = 24;
+  const hitYes = x < r.right + m && x + w > r.left - m && y < r.bottom + m && y + h > r.top - m;
+  const nearPointer = Math.hypot(x + w / 2 - px, y + h / 2 - py) < 160;
+  return hitYes || nearPointer;
+}
+
+function dodge(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const now = performance.now();
+  if (now - lastDodge < 180) return;
+  lastDodge = now;
+  tries++;
+  if (e && e.clientX != null) { px = e.clientX; py = e.clientY; }
+
+  no.textContent = noTexts[Math.min(tries, noTexts.length - 1)];
+
+  if (!no.classList.contains("loose")) {
+    const r = no.getBoundingClientRect();
+    no.classList.add("loose");
+    no.style.left = r.left + "px";
+    no.style.top = r.top + "px";
+    document.body.appendChild(no);
+    no.getBoundingClientRect(); // lock in start position so it animates
+  }
+
+  const s = Math.max(0.6, 1 - tries * 0.05);
+  no.style.transform = `scale(${s})`;
+  yes.style.transform = `scale(${Math.min(2, 1 + tries * 0.12)})`;
+
+  const pad = 16, w = no.offsetWidth, h = no.offsetHeight;
+  const maxX = Math.max(pad, innerWidth - w - pad), maxY = Math.max(pad, innerHeight - h - pad);
+  let x, y, n = 0;
+  do {
+    x = pad + Math.random() * (maxX - pad);
+    y = pad + Math.random() * (maxY - pad);
+  } while (overlaps(x, y, w, h) && ++n < 40);
+  no.style.left = x + "px";
+  no.style.top = y + "px";
+
+  if (tries >= 6) note.hidden = false;
+}
+
+no.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") dodge(e); });
+no.addEventListener("pointerdown", dodge);
+no.addEventListener("click", dodge);
+// On phones, cancel the touch so the browser never sends a follow-up "click"
+// to whatever ends up under the finger (usually the growing Yes button).
+no.addEventListener("touchstart", e => { e.preventDefault(); dodge(e.touches[0]); }, { passive: false });
+
+addEventListener("resize", () => {
+  if (!no.classList.contains("loose")) return;
+  no.style.left = Math.min(parseFloat(no.style.left), innerWidth - no.offsetWidth - 16) + "px";
+  no.style.top = Math.min(parseFloat(no.style.top), innerHeight - no.offsetHeight - 16) + "px";
+});
+
+/* ---------- Yes -> terminal ---------- */
+const out = document.getElementById("out");
+const sleep = ms => new Promise(r => setTimeout(r, reduce ? Math.min(ms, 60) : ms));
+
+function line(text = "", cls = "") {
+  const d = document.createElement("div");
+  d.className = "line " + cls;
+  d.textContent = text;
+  out.appendChild(d);
+  out.scrollTop = out.scrollHeight;
+  return d;
+}
+async function type(text, cls = "cmd", speed = 38) {
+  const d = line("", cls);
+  if (reduce) { d.textContent = text; return d; }
+  for (const ch of text) { d.textContent += ch; out.scrollTop = out.scrollHeight; await sleep(speed + Math.random() * 30); }
+  return d;
+}
+async function progress(label, result = "", resultCls = "") {
+  const d = line();
+  const pad = label.padEnd(30, " ");
+  for (let i = 0; i <= 20; i++) {
+    const bar = "█".repeat(i) + "░".repeat(20 - i);
+    d.textContent = `${pad} [${bar}] ${String(i * 5).padStart(3)}%`;
+    await sleep(35 + Math.random() * 40);
+  }
+  if (result) {
+    const s = document.createElement("span");
+    s.className = resultCls;
+    s.textContent = "  " + result;
+    d.appendChild(s);
+  }
+  await sleep(250);
+}
+async function dots(label, result, resultCls = "") {
+  const d = line(label);
+  for (let i = 0; i < 6; i++) { d.textContent += "."; await sleep(110); }
+  const s = document.createElement("span");
+  s.className = resultCls;
+  s.textContent = " " + result;
+  d.appendChild(s);
+  await sleep(300);
+}
+
+yes.addEventListener("click", async () => {
+  yes.disabled = true;
+  no.hidden = true;
+  document.getElementById("stage").classList.add("leaving");
+  await sleep(450);
+  document.getElementById("term").hidden = false;
+  await runTerminal();
+});
+
+async function runTerminal() {
+  await sleep(400);
+  await type(`sudo ./ask_out.sh --target "${NAME}"`);
+  await sleep(300);
+  line(`[sudo] password for ${CONFIG.from}: ********`, "dim");
+  await sleep(500);
+  line("Initializing romance.exe v2.0 ...");
+  await sleep(400);
+  await dots("Loading modules [butterflies] [nervous_laugh] [overthinking]", "OK");
+  line();
+  await progress("Scanning for compatibility...", "match", "pink");
+  await progress("Analyzing smile levels...", "dangerously cute", "pink");
+  await progress("Measuring vibe...", "immaculate", "pink");
+  await dots("Cross-referencing inside jokes", "found plenty");
+  await dots(`Running sanity check on ${CONFIG.from}`, "FAILED (too nervous)", "warn");
+  line();
+  await dots("Calculating final match", "99.8%", "pink");
+  line("WARNING: the missing 0.2% is just me being bad at texting", "warn");
+  line();
+  line("─".repeat(44), "dim");
+  line(`Status: "Yes" button pressed. Logged permanently.`);
+  line(`Proposed plan: ${CONFIG.plan}`);
+  line();
+  await ask();
+}
+
+// "n" is on screen but never accepted. Each press shows the next message.
+const nopeTexts = [
+  "sorry, i dunno what that means",
+  "command not found: n",
+  "ERR: 'n' is not a valid answer. you literally just clicked yes 😌",
+  "hmm, that key seems broken. try Y",
+  "404: 'no' not found",
+  "nice try 😏",
+  "the only working key is Y"
+];
+
+async function ask() {
+  const d = line("Confirm: go on a date with me? [Y/n] ", "pink");
+  const cur = document.createElement("span");
+  cur.className = "cursor";
+  d.appendChild(cur);
+
+  const box = document.createElement("div");
+  box.className = "choices";
+  box.innerHTML = '<button type="button" id="ans-y">[ Y ]</button><button type="button" id="ans-n">[ n ]</button>';
+  out.appendChild(box);
+
+  const nope = document.createElement("div");
+  nope.className = "line warn nope";
+  out.appendChild(nope);
+  out.scrollTop = out.scrollHeight;
+
+  const yBtn = box.querySelector("#ans-y");
+  const nBtn = box.querySelector("#ans-n");
+  yBtn.focus({ preventScroll: true });
+
+  let nCount = 0;
+  function refuse(e) {
+    if (e) e.preventDefault();
+    nope.textContent = "> " + nopeTexts[nCount % nopeTexts.length];
+    nCount++;
+    nBtn.classList.remove("shake");
+    void nBtn.offsetWidth; // restart the shake animation
+    nBtn.classList.add("shake");
+    out.scrollTop = out.scrollHeight;
+  }
+
+  await new Promise(res => {
+    const onKey = e => {
+      if (e.key === "y" || e.key === "Y" || (e.key === "Enter" && document.activeElement !== nBtn)) {
+        e.preventDefault(); cleanup(); res();
+      } else if (e.key === "n" || e.key === "N") {
+        refuse(e);
+      }
+    };
+    const cleanup = () => removeEventListener("keydown", onKey);
+    addEventListener("keydown", onKey);
+    yBtn.onclick = () => { cleanup(); res(); };
+    nBtn.onclick = refuse;
+  });
+
+  cur.remove();
+  box.remove();
+  nope.remove();
+  d.appendChild(document.createTextNode("Y"));
+  await sleep(300);
+  await accepted();
+}
+
+async function accepted() {
+  await dots("Booking date: Thursday Dec 3", "done ✓");
+  await dots("Reserving 2 movie seats", "done ✓");
+  await dots("Ordering popcorn", "large, obviously");
+  await dots("Finding food after", "you pick 🍜");
+  await dots(`Heart rate (${CONFIG.from})`, "180 bpm", "warn");
+  line();
+  line("♥  IT'S A DATE  ♥", "big");
+  line("send a snap of this to me 📸", "dim");
+  confetti();
+}
+
+/* ---------- Heart confetti ---------- */
+function confetti() {
+  if (reduce) return;
+  const c = document.getElementById("confetti");
+  c.hidden = false;
+  const ctx = c.getContext("2d");
+  const dpr = devicePixelRatio || 1;
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+  ctx.scale(dpr, dpr);
+  const colors = ["#ff8fb1", "#d7263d", "#ffd166", "#86ffa3", "#fff6f8"];
+  const glyphs = ["♥", "♥", "♥", "✦"];
+  const parts = Array.from({ length: 170 }, () => ({
+    x: innerWidth / 2 + (Math.random() - 0.5) * 120,
+    y: innerHeight * 0.55,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 16 - 6,
+    r: Math.random() * Math.PI,
+    vr: (Math.random() - 0.5) * 0.25,
+    s: 14 + Math.random() * 18,
+    c: colors[Math.floor(Math.random() * colors.length)],
+    g: glyphs[Math.floor(Math.random() * glyphs.length)]
+  }));
+  const start = performance.now();
+  (function frame(t) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const life = (t - start) / 4500;
+    for (const p of parts) {
+      p.vy += 0.38; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - life);
+      ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c; ctx.font = `${p.s}px sans-serif`;
+      ctx.fillText(p.g, -p.s / 2, p.s / 2);
+      ctx.restore();
+    }
+    if (life < 1) requestAnimationFrame(frame); else c.hidden = true;
+  })(start);
+}
+</script>
+</body>
+</html>
